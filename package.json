@@ -1,0 +1,21 @@
+{
+  "name": "rais-design-studio",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "pnpm@9.12.0",
+  "scripts": {
+    "dev": "pnpm --filter @rais/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "e2e": "node scripts/e2e-walk.mjs",
+    "e2e:quick": "QUICK=1 node scripts/e2e-walk.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1",
+    "playwright": "1.49.1",
+    "vitest": "^2.1.9"
+  }
+}

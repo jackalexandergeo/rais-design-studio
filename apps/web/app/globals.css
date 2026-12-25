@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --paper:       #F3EFE6;
+  --paper-deep:  #E6E0D2;
+  --ink:         #0A0A0A;
+  --ink-70:      rgba(10, 10, 10, 0.70);
+  --ink-20:      rgba(10, 10, 10, 0.20);
+  --muted:       #6B6558;
+  --accent:      #5A5338;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 92px; /* = header height (20 + 56 logo + 16): anchor targets start right where the header ends */
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--paper);
+  color: var(--ink);
+  overflow-x: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+body {
+  font-family: var(--font-text), system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-tap-highlight-color: transparent;
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0) 60%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.05 0 0 0 0 0.04 0 0 0 0 0.02 0 0 0 0.3 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='0.45'/></svg>");
+  background-size: auto, 220px 220px;
+  background-blend-mode: normal, multiply;
+  min-height: 100vh;
+  font-feature-settings: "liga", "kern";
+}
+
+/* Single sans family for display + body; mono reserved for small UI chrome */
+.font-display,
+.font-body    { font-family: var(--font-text), system-ui, sans-serif; }
+.font-mono    { font-family: var(--font-mono), ui-monospace, monospace; }
+
+a { color: inherit; text-decoration: none; }
+
+/* Clicking a project: its image grows into the project page's image while the rest cross-fades.
+   Cross-page view transitions (Chrome, Edge, Safari); other browsers simply load the page. */
+@view-transition { navigation: auto; }
+::view-transition-group(*) { animation-duration: 0.6s; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+}

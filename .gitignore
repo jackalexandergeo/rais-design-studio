@@ -1,0 +1,10 @@
+node_modules
+.next
+dist
+out
+*.log
+.viewer-log.jsonl
+.DS_Store
+.env*.local
+.turbo
+*.tsbuildinfo

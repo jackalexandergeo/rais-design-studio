@@ -1,0 +1,29 @@
+.studio {
+  --rule: rgba(10, 10, 10, 0.2);
+  --t1: 1.5rem;
+  --t3: clamp(2.25rem, 7vw, 3.375rem);
+  max-width: 1120px; margin: 0 auto; padding: clamp(40px, 9vw, 112px) clamp(20px, 5vw, 48px);
+  display: grid; gap: 32px;
+}
+.studio :focus-visible,
+.studio label:has(> input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+.studio a:hover { color: var(--accent); }
+
+.index { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.index a { display: block; padding: 16px 0; border-bottom: 1px solid var(--rule); font-size: var(--t1); }
+/* direct children only: the viewer inside brings its own controls */
+.studio > input, .studio > textarea, .studio > button, .fields > button, .actions > button { font: inherit; color: inherit; }
+.studio > input, .studio > textarea {
+  width: 100%; padding: 8px 0; background: transparent; border: 0; border-bottom: 1px solid var(--rule); resize: vertical;
+}
+.studio > .title { font-size: var(--t3); font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; }
+.fields { display: grid; grid-template-columns: max-content 1fr; gap: 16px 24px; align-items: center; }
+.fields span { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.actions { display: flex; flex-wrap: wrap; gap: 16px; padding-top: 32px; border-top: 1px solid var(--rule); }
+.studio > button, .fields > button, .actions > button, .button {
+  justify-self: start; padding: 8px 16px; background: transparent; border: 1px solid var(--ink); border-radius: 0; display: inline-block; cursor: pointer;
+}
+.studio > button:hover, .fields > button:hover, .actions > button:hover, .button:hover { color: var(--accent); border-color: var(--accent); }
+.error { color: var(--accent); }
+
+
