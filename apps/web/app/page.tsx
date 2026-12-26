@@ -1,11 +1,14 @@
 import Link from "next/link";
+import Portrait from "@/components/Portrait";
 import { Nav } from "@/components/Nav";
-import { withBase } from "@/lib/base-path";
+import { Project } from "@/components/Project";
 import { loadProjects } from "@/lib/content";
-import { RENDER_BY_SLUG } from "@/lib/renderMap";
 
 export default function Home() {
-  const PROJECTS = loadProjects().filter((p) => !p.slug.startsWith("local-")); // local test fixtures open by direct link only
+  const all = loadProjects();
+  // dev server only (never the production build): a local project with `replaces` takes that project's row
+  const swap = (p: (typeof all)[number]) => (process.env.NODE_ENV === "development" && all.find((q) => q.replaces === p.slug)) || p;
+  const PROJECTS = all.filter((p) => !p.slug.startsWith("local-")).map(swap); // local test fixtures open by direct link only
   return (
     <>
       <Nav current="works" />
@@ -25,26 +28,7 @@ export default function Home() {
       {/* Works — one row per project (name beside the drawing), stacked on phones */}
       <section id="works" className="px-6 md:px-12 py-24 md:py-32">
         <div className="max-w-[1680px] mx-auto flex flex-col gap-20 md:gap-32">
-          {PROJECTS.map((p) => (
-            // a full page load: the project page starts its viewer in a fresh context
-            <a
-              key={p.slug}
-              href={withBase(`/project/${p.slug}/`)}
-              className="group grid grid-cols-1 md:grid-cols-[1fr_1.6fr] gap-5 md:gap-12 items-start"
-            >
-              <div className="order-2 md:order-1">
-                <h2 className="font-display font-medium text-2xl md:text-3xl leading-tight tracking-tight m-0 transition-colors group-hover:text-accent">
-                  {p.title}
-                </h2>
-              </div>
-              {/* the same name as the project page's image: the browser morphs one into the other */}
-              <div className="order-1 md:order-2 relative w-full aspect-[16/9] bg-[#1f1812] overflow-hidden" style={{ viewTransitionName: `p-${p.slug}` }}>
-                <div className="absolute inset-0 transition-transform duration-[900ms] ease-out group-hover:scale-[1.03] [&_svg]:w-full [&_svg]:h-full">
-                  {p.cover ? <img src={withBase(p.cover)} alt="" className="w-full h-full object-cover" /> : RENDER_BY_SLUG[p.slug]}
-                </div>
-              </div>
-            </a>
-          ))}
+          {PROJECTS.map((p) => <Project key={p.slug} p={p} variant="home" />)}
         </div>
       </section>
 
@@ -76,13 +60,15 @@ export default function Home() {
 
       {/* About — after Contact */}
       {/* TODO (with Farhan): portrait photo, the two bracketed paragraphs, and whether "Founder" should appear. */}
-      <section id="about" className="px-6 md:px-12 min-h-[100dvh] flex items-center py-16 border-t border-ink-20">
+      <section id="about" className="px-6 md:px-12 min-h-[100dvh] flex items-center py-16">
         <div className="max-w-[1480px] w-full mx-auto grid grid-cols-1 md:grid-cols-[1fr_1.4fr] gap-12 md:gap-20 items-start">
           <figure className="m-0">
             <div
               className="relative w-full aspect-[4/5] bg-paper-deep overflow-hidden"
-              aria-label="Portrait of Farhan Ali Barmare — placeholder"
+              aria-label="Portrait placeholder: a monkey"
             >
+              {/* TODO (with Farhan): the real portrait; the monkey is a stand-in. */}
+              <Portrait />
             </div>
           </figure>
           <div className="max-w-2xl">

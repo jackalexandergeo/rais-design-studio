@@ -1,3 +1,4 @@
+import Portrait from "@/components/Portrait";
 import { Nav } from "@/components/Nav";
 
 export default function AboutPage() {
@@ -19,13 +20,10 @@ export default function AboutPage() {
           <figure className="m-0">
             <div
               className="relative w-full aspect-[4/5] bg-paper-deep overflow-hidden"
-              aria-label="Portrait of Farhan Ali Barmare — placeholder"
+              aria-label="Portrait placeholder: a monkey"
             >
-              <div className="absolute inset-0 flex items-end p-4">
-                <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-muted">
-                  [ Portrait ]
-                </span>
-              </div>
+              {/* TODO (with Farhan): the real portrait; the monkey is a stand-in. */}
+              <Portrait />
             </div>
             <figcaption className="mt-3 font-mono text-[11px] uppercase tracking-[0.25em] text-muted">
               Farhan Ali Barmare — Founder

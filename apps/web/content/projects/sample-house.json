@@ -4,7 +4,15 @@
   "description": "A small house from buildingSMART International's sample files. It was exported as IFC and converted to glTF with IfcConvert.",
   "modelUrl": "/models/sample-house.glb",
   "cover": "/models/sample-house.jpg",
-  "spawn": [6, 1.8, -5],
-  "credit": { "text": "Model © buildingSMART International, CC BY 4.0", "url": "https://github.com/buildingSMART/Sample-Test-Files" },
-  "tours": []
+  "spawn": [
+    6,
+    1.8,
+    -5
+  ],
+  "credit": {
+    "text": "Model © buildingSMART International, CC BY 4.0",
+    "url": "https://github.com/buildingSMART/Sample-Test-Files"
+  },
+  "tours": [],
+  "type": "Residence"
 }

@@ -13,6 +13,7 @@
 }
 
 html {
+  overflow-y: scroll; /* always reserve the scrollbar: the fixed header spans the viewport minus it, so pages that do not scroll would centre it differently (scrollbar-gutter: stable did not take effect here) */
   scroll-behavior: smooth;
   scroll-padding-top: 92px; /* = header height (20 + 56 logo + 16): anchor targets start right where the header ends */
 }
@@ -48,10 +49,20 @@ body {
 
 a { color: inherit; text-decoration: none; }
 
-/* Clicking a project: its image grows into the project page's image while the rest cross-fades.
+/* Clicking a project: its image, name and facts each glide to their place on the project page while the rest cross-fades.
    Cross-page view transitions (Chrome, Edge, Safari); other browsers simply load the page. */
 @view-transition { navigation: auto; }
-::view-transition-group(*) { animation-duration: 0.6s; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+::view-transition-group(*) { animation-duration: 0.7s; animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
+/* The old and new views keep the browser's own cross-fade: it blends them additively, so anything but its matched fade-out/fade-in pair blows out to white. */
+/* The header is its own layer, on top: the rows' images would otherwise slide over it. */
+header:has(> [data-ink]) { view-transition-name: site-header; }
+::view-transition-group(site-header) { z-index: 100; } /* groups stack in paint order and the project image box (z-61) sits above the header: the picture would pass over it */
 @media (prefers-reduced-motion: reduce) {
   @view-transition { navigation: none; }
 }
+
+/* Scrolled look before React has hydrated (the Nav clears html[data-scrolled] and takes over); mirrors Nav.tsx's scrolled classes. */
+html[data-scrolled] header, html[data-scrolled] header * { transition: none; } /* the attribute can land after first style: no fade */
+html[data-scrolled] header { background-color: rgb(243 239 230 / 0.8); backdrop-filter: blur(4px); }
+html[data-scrolled] header [data-studio-name] { opacity: 0; }
+@media (hover: hover) { html[data-scrolled] header nav { opacity: 0; } }

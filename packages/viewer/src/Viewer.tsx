@@ -164,7 +164,7 @@ export function Viewer({
         setApplied(nowApplied);
         engine.applySettings(prefsRef.current);
         hook().__viewer = engine; // test hooks (spec §4) and the studio's "Set spawn"
-        engine.onLockChange = (locked) => setIsLocked(locked);
+        engine.onLockChange = (locked) => { setIsLocked(locked); if (locked) setClickedIn(true); };
         await engine.load(src, spawnRef.current, (p) => setProgress(p));
         if (isCancelled) {
           engine.dispose();
@@ -280,7 +280,7 @@ export function Viewer({
       } else if (showSettingsRef.current) {
         setShowSettings(false);
         engineRef.current?.lock();
-      } else setShowSettings(true);
+      } else if (["idle", "user"].includes(engineRef.current?.tour.state ?? "idle")) setShowSettings(true); // never over a preview
     };
     el.addEventListener("mousedown", onDown);
     return () => el.removeEventListener("mousedown", onDown);
@@ -307,10 +307,23 @@ export function Viewer({
   const [hovered, setHovered] = useState(false); // hover preview: the pointer has rested on the viewer for 150 ms
   const [hoverTour, setHoverTour] = useState(false); // a tour started by hover is running in place
   const hoverTimer = useRef(0);
+  const [clickedIn, setClickedIn] = useState(false); // the visitor has clicked in to load or walk: only then is there a Settings button
+  const scrubWasPlaying = useRef(false);
+  const keepTour = useRef(false); // the pop-up was left by a click outside: its tour plays on in place until the pointer has come and gone
   const wantsWalk = useRef(false); // a click on the viewer: no hover tour until the pointer has really left
+  // A phone/tablet (primary input is a finger): the viewer is a still poster, it never loads the model (phones run out
+  // of memory on it). The server-side HTML has the buttons, so the same query hides them in CSS until this state follows.
+  const [touchOnly, setTouchOnly] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(TOUCH_ONLY);
+    const sync = () => setTouchOnly(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   const requestLoad = () => {
-    if (status !== "idle") return;
+    if (status !== "idle" || isTouchOnly()) return; // the one gate: every load path (click, hover, replay, editor) ends here
     // block before downloading anything: CPU-emulated WebGL runs at ~5–20 fps no matter what we do
     const bypass = new URLSearchParams(window.location.search).has("allowSoftwareGpu"); // e2e only
     if (!bypass && isSoftwareRendered()) setStatus("unsupported");
@@ -338,7 +351,11 @@ export function Viewer({
   const openPreview = () => {
     window.clearTimeout(hoverTimer.current);
     setHovered(false);
-    if (hoverTour) endHoverTour(); // the pop-up plays its own tour from the start
+    if (hoverTour) { // a tour already running in place carries on in the pop-up: same engine, position and state
+      engineRef.current?.setTourKeys(true);
+      keepTour.current = false;
+      setHoverTour(false);
+    }
     requestLoad(); // explicit click-to-load trigger
     setShowSettings(false);
     setIsModal(true);
@@ -346,9 +363,20 @@ export function Viewer({
   const closePreview = () => {
     engineRef.current?.stopTour();
     engineRef.current?.unlock();
+    setShowSettings(false); // a middle-click while walking in the pop-up must not leave the menu open behind it
     setIsModal(false);
     setPlaying(null);
     setTourView(null);
+  };
+  // a click outside the pop-up leaves it; the tour goes on in place from where it was (spec §4a)
+  const leavePreview = () => {
+    const engine = engineRef.current;
+    if (!engine || engine.tour.state === "idle") return closePreview(); // nothing plays yet (still loading)
+    engine.playTour();
+    keepTour.current = true;
+    setShowSettings(false);
+    setHoverTour(true);
+    setIsModal(false);
   };
 
   // the visitor's click that the clean-context reload interrupted is carried out now, once
@@ -358,9 +386,9 @@ export function Viewer({
       intent = JSON.parse(sessionStorage.getItem(INTENT_KEY) ?? "null");
       sessionStorage.removeItem(INTENT_KEY);
     } catch {}
-    if (intent?.src !== src) return;
+    if (intent?.src !== src || isTouchOnly()) return; // no pop-up either: it would open on nothing
     if (intent.preview) openPreview();
-    else requestLoad();
+    else { setClickedIn(true); requestLoad(); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // plays as soon as the model is there (straight away, or once a Preview-triggered load finishes)
@@ -379,6 +407,7 @@ export function Viewer({
   // Hover preview (spec §4a): the pointer resting on the viewer is the load trigger, then the tour plays in place.
   // Only for a real hovering pointer; never in the editor or while the pop-up is open.
   const onPointerEnter = (e: { pointerType: string }) => {
+    keepTour.current = false;
     // React re-fires "enter" when the element under a resting pointer is replaced, so a click must outlast it
     if (wantsWalk.current || !hoverPreview || editable || isModal || e.pointerType === "touch" || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
     window.clearTimeout(hoverTimer.current);
@@ -389,7 +418,7 @@ export function Viewer({
     if (isModal || document.pointerLockElement) return; // walking under pointer lock: the pointer has not left
     wantsWalk.current = false;
     setHovered(false);
-    if (hoverTour) endHoverTour();
+    if (hoverTour && !keepTour.current) endHoverTour();
   };
   // The browser sends no "leave" when the element the pointer was over has been replaced meanwhile (overlay →
   // spinner → canvas), so the first pointer move outside the viewer counts as leaving too.
@@ -406,7 +435,8 @@ export function Viewer({
     if (!hovered) return;
     if (status === "idle") requestLoad();
     // left while loading: hovered is false by now and nothing plays
-    if (status !== "ready" || !engine || isModal || engine.tour.state !== "idle") return;
+    // not under the open settings menu: no preview ever shows settings
+    if (status !== "ready" || !engine || isModal || showSettings || engine.tour.state !== "idle") return;
     play(playable[0] ?? engine.autoTour(), false);
     setHoverTour(true);
   }, [hovered, status]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -418,7 +448,7 @@ export function Viewer({
     const madeInert: Element[] = [];
     for (let n: HTMLElement = el; n.parentElement && n !== document.body; n = n.parentElement) {
       for (const sib of Array.from(n.parentElement.children)) {
-        if (sib !== n && !sib.hasAttribute("inert")) { sib.setAttribute("inert", ""); madeInert.push(sib); }
+        if (sib !== n && !sib.hasAttribute("inert") && !sib.hasAttribute("data-rais-backdrop")) { sib.setAttribute("inert", ""); madeInert.push(sib); }
       }
     }
     el.focus();
@@ -460,11 +490,12 @@ export function Viewer({
   const isTouring = (isModal || hoverTour) && status === "ready";
   // hover preview: the poster is the resting state, before and after loading, whenever no tour runs and nobody walks
   const resting = hoverPreview && !editable && (status === "idle" || (status === "ready" && !hoverTour && !isModal && !isLocked && !showSettings));
-  const showOverlay = (status !== "ready" || !isLocked) && !isTouring;
+  const showOverlay = (status !== "ready" || !isLocked) && !isTouring && !touchOnly;
   const onOverlayClick = () => {
     // a click means the visitor wants to walk: no hover tour until the pointer leaves and comes back
     window.clearTimeout(hoverTimer.current);
     wantsWalk.current = true;
+    setClickedIn(true);
     setHovered(false);
     if (status === "idle") requestLoad();
     else if (status === "ready") engineRef.current?.lock();
@@ -477,7 +508,7 @@ export function Viewer({
   return (
     <>
     <style>{VIEWER_CSS}</style>
-    {isModal && <div aria-hidden style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(26,26,26,0.72)" }} />}
+    {isModal && <div aria-hidden data-rais-backdrop="" onClick={leavePreview} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(26,26,26,0.72)" }} />}
     <div
       ref={containerRef}
       data-rais-viewer=""
@@ -509,6 +540,7 @@ export function Viewer({
         <img
           src={poster}
           alt=""
+          className="rais-poster"
           style={{
             position: "absolute",
             inset: 0,
@@ -516,7 +548,7 @@ export function Viewer({
             height: "100%",
             objectFit: "cover",
             // resting: the picture itself, over the load/walk overlay (clicks pass through to it); else dimmed under the spinner
-            ...(resting ? { zIndex: 1, pointerEvents: "none" } : { opacity: 0.55 })
+            ...(resting ? { zIndex: 1, pointerEvents: "none" } : touchOnly ? {} : { opacity: 0.55 })
           }}
         />
       )}
@@ -524,6 +556,7 @@ export function Viewer({
       {showOverlay && (
         <button
           type="button"
+          className="rais-load"
           onClick={onOverlayClick}
           disabled={!canClick}
           aria-label={OVERLAY_NAMES[status]}
@@ -568,7 +601,8 @@ export function Viewer({
       )}
 
       {status === "ready" && isLocked && <EscHint />}
-      {status === "ready" && !isLocked && !showSettings && !isModal && (
+      {/* never over a preview (playing, paused, ended) nor on its poster before the visitor has clicked in; a take-over is state "user" */}
+      {status === "ready" && !isLocked && !showSettings && !isModal && !(hoverTour && tourView?.state !== "user") && (clickedIn || !hoverPreview || editable) && (
         <MenuHintButton open={showSettings} onClick={() => setShowSettings((v) => !v)} />
       )}
 
@@ -578,8 +612,8 @@ export function Viewer({
       )}
 
       {/* visible to everyone, before and after loading; hidden while walking (the mouse is captured then) */}
-      {!isModal && !isLocked && (
-        <button ref={previewRef} type="button" className="rais-hit" onClick={openPreview} style={previewButton}>Preview</button>
+      {!isModal && !isLocked && !touchOnly && (
+        <button ref={previewRef} type="button" className="rais-hit rais-preview" onClick={openPreview} style={previewButton}>Preview</button>
       )}
 
       {isModal && (
@@ -618,8 +652,18 @@ export function Viewer({
                 onClick={() => act((e) => e.goToTourStop(tourView.stopIndex + 1))} />
             </>
           )}
-          <progress aria-label="Tour progress" value={tourView.tMs} max={Math.max(1, tourDurationMs(playing))}
-            style={{ flex: 1, minWidth: 0, height: 4, marginLeft: 6, accentColor: theme.accent }} />
+          <input type="range" className="rais-scrub" aria-label="Tour progress" min={0} max={Math.max(1, tourDurationMs(playing))} step={1}
+            value={tourView.tMs} aria-valuetext={`${Math.round(tourView.tMs / 1000)} of ${Math.round(tourDurationMs(playing) / 1000)} seconds`}
+            style={{ "--p": `${(100 * tourView.tMs) / Math.max(1, tourDurationMs(playing))}%` } as CSSProperties}
+            onChange={(e) => act((x) => x.seekTour(e.currentTarget.valueAsNumber))}
+            onKeyDown={(e) => {
+              const d = { ArrowRight: 5000, ArrowUp: 5000, ArrowLeft: -5000, ArrowDown: -5000 }[e.key];
+              if (d) { e.preventDefault(); act((x) => x.seekTour(x.tour.tMs + d)); }
+            }}
+            // time stands still under the thumb while it is held, then plays on
+            onPointerDown={() => { scrubWasPlaying.current = tourView.state === "playing"; act((x) => x.pauseTour()); }}
+            onPointerUp={() => { if (scrubWasPlaying.current) act((x) => x.playTour()); scrubWasPlaying.current = false; }}
+            onPointerCancel={() => { if (scrubWasPlaying.current) act((x) => x.playTour()); scrubWasPlaying.current = false; }} />
         </div>
       )}
 
@@ -684,6 +728,8 @@ export function Viewer({
   );
 }
 
+const TOUCH_ONLY = "(hover: none) and (pointer: coarse)"; // the primary input is a finger, whatever the width
+const isTouchOnly = () => window.matchMedia(TOUCH_ONLY).matches;
 const hook = () => window as unknown as { __viewer?: Engine };
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
@@ -692,6 +738,12 @@ const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isCon
 // Tour editor: header and rows share one grid (subgrid), so the column labels sit over their fields.
 const VIEWER_CSS = `
 @keyframes rais-spin { to { transform: rotate(360deg) } }
+@media ${TOUCH_ONLY} { .rais-preview, .rais-load { display: none !important } .rais-poster { opacity: 1 !important } }
+.rais-scrub { flex: 1; min-width: 0; height: 24px; margin: 0 0 0 6px; padding: 0; background: transparent; appearance: none; -webkit-appearance: none; cursor: pointer }
+.rais-scrub::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent, #c25a2a) var(--p), rgba(128,128,128,0.35) var(--p)) }
+.rais-scrub::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent, #c25a2a) var(--p), rgba(128,128,128,0.35) var(--p)) }
+.rais-scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 2px; height: 4px; background: transparent; border: 0 }
+.rais-scrub::-moz-range-thumb { width: 2px; height: 4px; background: transparent; border: 0 }
 @media (pointer: coarse) { .rais-hit { min-width: 44px; min-height: 44px } }
 @media (max-width: 599.98px) { .rais-modal { width: 100% !important; height: 100% !important; border-radius: 0 !important } }
 .rais-stops { display: grid; grid-template-columns: 20px minmax(0, 1fr) 72px 72px auto; column-gap: 10px; row-gap: 4px; align-items: center }

@@ -81,14 +81,23 @@ onToursChange?: (tours: Tour[]) => void;     // fired on every edit when editabl
 `logEndpoint` now defaults to `null` (a static site has no `/api/log`).
 
 Behaviour:
-- **Preview** button, visible to everyone, before and after the model loads. Clicking it is an explicit
+- **Preview** button, visible to everyone with a mouse (not on phones/tablets, see 4b), before and after the model loads. Clicking it is an explicit
   load trigger (click-to-load rule): it loads the model if needed, opens the pop-up and plays.
+  One click is enough however long the load takes: the pop-up opens at once and shows the load overlay (poster,
+  spinner, percentage); the tour starts by itself when the model is in. Closing the pop-up while it loads
+  (✕, Esc, backdrop) starts nothing later; the load carries on, so the next Preview is instant. A failed load
+  shows the error state in the pop-up.
 - The pop-up is the **same viewer instance** shown as a modal (e.g. the viewer wrapper switches to a
   fixed, centred, backdrop-ed layout). Never a second WebGL context or a second model load.
   `role="dialog"`, `aria-modal="true"`, focus moves in, Esc and ✕ close it, focus returns to Preview.
 - Playback: fly camera, physics paused, real elapsed time (low fps must not slow the tour), sky applied
   per stop via the existing sky code, captions shown as text. Progress, Pause/Play, Next, Previous.
   `prefers-reduced-motion`: cut between stops, no glide.
+- The progress bar is a slider (`role=slider`, name `Tour progress`, a native range input, 24 px hit height, thin
+  line and fill as before): a click or drag seeks to that moment (`seekTour`, via `poseAt`: the camera shows it at
+  once); a playing tour plays on from there (it stands still while the thumb is held), a paused one stays paused.
+  Arrow keys step 5 s, Home/End go to the start/end; they scrub, they do not take the tour over. Only in the
+  pop-up: the in-place preview has no bar.
 - Take-over: any movement key or a click on the canvas hands control to the visitor; **Resume tour** returns.
 - More than one tour: a picker in the pop-up (tour titles).
 - Editor (`editable`): Add stop (records current pose + sky), caption, hold/travel times, reorder, delete,
@@ -125,8 +134,34 @@ tourId: string | null, stopIndex: number, tMs: number }`, plus existing `getPose
   covers the canvas again. Leaving while the model is still loading: the load finishes, nothing plays.
 - A click on the canvas while it plays takes over and walks from the current view (the existing take-over).
   Movement keys do **not** take over in hover preview (the pointer may only be passing over).
-- The **Preview** button stays for touch and keyboard: it opens the pop-up as before.
+- The **Preview** button stays for keyboard (touch screens: none, see 4b): it opens the pop-up. While a tour runs in place (hover
+  preview, or after a click outside) it opens the pop-up on that same tour: same engine, tour, position and
+  play/pause state, no restart, no jump of the camera. Pop-up and in-place are one continuous playback shown
+  large or small. A hover preview started while the model is still loading plays when the load finishes, only
+  if the pointer is still on the viewer.
+- A click outside the pop-up (on the backdrop, `data-rais-backdrop`) closes the dialog and the tour **plays on in
+  place**, from where it was (same engine, no reload, no restart; a paused tour resumes). From then on it behaves
+  as a hover preview: it ends, and the poster returns, once the pointer has come onto the viewer and left again.
+  ✕ and Esc still stop the tour and bring the poster back.
+- **No Settings in a preview, at any point**: no `Settings` button and no middle-click menu while a tour is
+  playing, paused or ended, in the pop-up or in place; no hover preview starts under an open settings menu. On a
+  `hoverPreview` viewer the button first appears once the visitor has clicked in (to load or to walk; a take-over
+  click counts) and the mouse is free; while walking, middle-click opens the menu as before.
 - `prefers-reduced-motion` is honoured exactly as in the pop-up.
+
+### 4b. Phones and tablets: a still picture (2026-12-25, the owner's explicit choice)
+
+- "Phone" = `matchMedia("(hover: none) and (pointer: coarse)")`: the primary input is a finger, whatever the width
+  (a narrow desktop window with a mouse is unchanged; a phone in landscape and an iPad count as touch).
+- Real phones run out of memory loading the models (one is 51 MB) and the tab crashes, so there the viewer is **the
+  poster and nothing else**: the model is never fetched or parsed, no WebGL context is created. No `Preview`, no
+  "Click to load walkthrough" overlay, no spinner, no key legend, no `Settings`, no play glyph, no error text; a tap
+  does nothing; the poster is at full brightness. A viewer given no poster shows just its dark box (the site always passes a cover).
+- One gate: `requestLoad` returns early on touch (click, hover, the studio's `editable` mode, all end there); the
+  reload-intent replay is skipped too (it would open a pop-up on nothing). The overlay and `Preview` are not
+  rendered on touch; the static HTML still contains them, so `.rais-preview` and `.rais-load` are `display: none`
+  under the same query (and `.rais-poster` is full opacity): no flash before hydration, no hydration mismatch.
+- The studio editor follows the same rule on touch (it is a desktop tool): nothing loads, so nothing can be recorded.
 
 ## 5. Website (`apps/web`), static export
 

@@ -365,6 +365,9 @@ export class Walkthrough {
     this.applySettings(this.settings);
   }
 
+  // the pop-up takes over a tour that began in place without keys: same tour, same position
+  setTourKeys(keys: boolean) { if (this.play) this.play.keys = keys; }
+
   pauseTour() {
     const p = this.play;
     if (p?.state !== "playing") return;
@@ -383,11 +386,16 @@ export class Walkthrough {
     this.player.setActive(false);
   }
 
-  goToTourStop(i: number) {
+  // jump to a moment of the tour; playing carries on from there, paused stays there
+  seekTour(ms: number) {
     const p = this.play;
     if (!p || p.state === "user") return;
-    p.tMs = arrivalMs(p.tour, Math.max(0, Math.min(p.tour.stops.length - 1, i)));
+    p.tMs = Math.max(0, Math.min(tourDurationMs(p.tour), ms));
     p.since = performance.now();
+  }
+
+  goToTourStop(i: number) {
+    if (this.play) this.seekTour(arrivalMs(this.play.tour, Math.max(0, Math.min(this.play.tour.stops.length - 1, i))));
   }
 
   stopTour() {

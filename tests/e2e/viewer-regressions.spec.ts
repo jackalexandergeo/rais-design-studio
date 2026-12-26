@@ -274,8 +274,14 @@ test("hover: movement keys don't take over a hover preview; a click on the canva
   await waitState(page, "playing");
   for (const key of ["w", "ArrowUp"]) await page.keyboard.press(key);
   expect((await tour(page)).state).toBe("playing");
+  const settings = page.getByRole("button", { name: "Settings", exact: true });
+  await expect(settings).toHaveCount(0); // no Settings over a preview
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await waitState(page, "user");
+  // having clicked in, Settings is there once the mouse is free (pointer moved off: headless misplaces it on release)
+  await page.evaluate(() => document.exitPointerLock());
+  await page.mouse.move(2, 2);
+  await expect(settings).toBeVisible();
 });
 
 test("hover: leaving while the model loads lets the load finish but plays nothing", async ({ page }) => {
@@ -322,29 +328,45 @@ test.describe("touch screen, 390 px wide", () => {
     expect(b!.height, `${name} height`).toBeGreaterThanOrEqual(44);
   };
 
-  test("M3/M4: pop-up and viewer buttons have 44 px hit boxes; the pop-up fills the screen", async ({ page }) => {
+  // A phone gets a still picture: the model is never requested, no WebGL, no control of any kind (it runs out of memory there).
+  test("a phone: the viewer is a still picture; a tap loads nothing and nothing is offered", async ({ page }) => {
+    const modelRequests: string[] = [];
+    page.on("request", (r) => { if (r.url().includes(project.modelUrl)) modelRequests.push(r.url()); });
     await page.goto(PROJECT);
-    expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true); // or this test proves nothing
-    await atLeast44(page.getByRole("button", { name: "Preview" }), "Preview");
-    await page.getByRole("button", { name: "Preview" }).click();
-    const dialog = page.getByRole("dialog", { name: "Tour preview" });
-    await expect(dialog).toBeVisible({ timeout: 60_000 });
-    await waitModel(page);
-    await waitState(page, "playing");
-    const box = (await dialog.boundingBox())!;
-    for (const [k, v] of [["x", 0], ["y", 0], ["width", 390], ["height", 844]] as const) expect(Math.abs(box[k] - v), k).toBeLessThanOrEqual(1);
-    for (const name of ["Close preview", "Previous stop", "Pause tour", "Next stop"]) await atLeast44(page.getByRole("button", { name }), name);
-    await page.getByRole("button", { name: "Close preview" }).click();
-    await atLeast44(page.getByRole("button", { name: "Settings" }), "Settings");
+    expect(await page.evaluate(() => matchMedia("(hover: none) and (pointer: coarse)").matches)).toBe(true); // or this test proves nothing
+    const viewer = page.locator("[data-rais-viewer]");
+    for (const name of ["Preview", "Click to load walkthrough", "Settings"]) {
+      await expect(page.getByRole("button", { name })).toHaveCount(0);
+      expect(await page.locator("button", { hasText: name }).count(), `${name} not merely hidden`).toBe(0);
+    }
+    await expect(viewer.locator("img")).toBeVisible();
+    await expect(viewer.locator("img")).toHaveCSS("opacity", "1");
+    const box = (await viewer.boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Space");
+    await page.waitForTimeout(2000);
+    expect(modelRequests, "no request for the model").toEqual([]);
+    await expect(viewer.locator("canvas")).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByText(/Could not load|hardware acceleration/)).toHaveCount(0);
+    await expect(viewer.locator("img")).toBeVisible();
+    // a click remembered across the clean-context reload is dropped here too: no pop-up on nothing
+    await page.evaluate(([k, src]) => sessionStorage.setItem(k, JSON.stringify({ src, preview: true })), [INTENT_KEY, project.modelUrl]);
+    await page.reload();
+    await page.waitForTimeout(1000);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(modelRequests).toEqual([]);
   });
 
-  test("hover: a touch screen never hover-plays (Preview is the way in)", async ({ page }) => {
+  test("hover: a touch screen never hover-plays", async ({ page }) => {
     await hoverViewer(page);
     await page.waitForTimeout(1500);
     expect(await page.evaluate(() => !!(window as any).__viewer)).toBe(false);
   });
 
-  test("M3: tour editor Go/↑/↓/✕ have 44 px hit boxes", async ({ page }) => {
+  // the studio cannot load the model on touch (and so cannot add stops): no touch path to these buttons is left
+  test.skip("M3: tour editor Go/↑/↓/✕ have 44 px hit boxes", async ({ page }) => {
     await studioWithStops(page);
     for (const name of ["Go to stop 1", "Move stop 1 up", "Move stop 1 down", "Delete stop 1"]) await atLeast44(page.getByRole("button", { name }), name);
   });

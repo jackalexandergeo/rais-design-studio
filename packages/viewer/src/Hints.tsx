@@ -126,7 +126,7 @@ export function EscHint() {
   );
 }
 
-// Shown top-right, exactly where the settings menu opens, while paused with the menu closed.
+// Shown top-right, exactly where the settings menu opens, while paused with the menu closed; never over a playing tour.
 export function MenuHintButton({ open, onClick }: { open: boolean; onClick: () => void }) {
   return (
     <button type="button" className="rais-hit" aria-label="Settings" aria-expanded={open} onClick={onClick}

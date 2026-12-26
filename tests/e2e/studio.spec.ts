@@ -83,3 +83,13 @@ test("studio: a malformed project slug shows the list, not an editor", async ({ 
   await expect(page.getByRole("button", { name: "New project" })).toBeVisible();
   await expect(page.getByLabel("Title")).toHaveCount(0);
 });
+
+// The editor has no login: no search engine lists it, and no page links to it.
+test("studio: not indexed and not linked from the home page", async ({ page }) => {
+  await page.goto("/studio/");
+  await expect(page.getByRole("button", { name: "New project" })).toBeVisible();
+  await expect(page.locator("meta[name=robots]")).toHaveAttribute("content", /noindex/);
+
+  await page.goto("/");
+  await expect(page.locator("a[href*='/login'], a[href*='/studio']")).toHaveCount(0);
+});

@@ -85,3 +85,22 @@ test("the browser tab reads the studio's name and its statement", async ({ page 
   await page.goto("/");
   await expect(page).toHaveTitle("Rais Design Studio — The leader in design");
 });
+
+// The hero box is its own layer (it carries a transition name), and the Preview dialog lives inside it:
+// the page's header, title and facts must all end up underneath the dialog and its backdrop.
+test("Preview: nothing of the page paints over the dialog or its backdrop", async ({ page }) => {
+  await page.goto(PROJECT);
+  await page.getByRole("button", { name: "Preview" }).click();
+  await expect(page.getByRole("dialog", { name: "Tour preview" })).toBeVisible({ timeout: 60_000 });
+  const onTop = await page.evaluate(() => {
+    const hero = document.querySelector("article > div")!;
+    const points: Record<string, [number, number]> = { "backdrop corner": [3, innerHeight - 3] };
+    for (const [k, sel] of [["header mark", "header a"], ["header section link", "header nav a"], ["title", "h1"], ["facts", "[data-facts]"]]) {
+      const r = document.querySelector(sel)!.getBoundingClientRect();
+      points[k] = [r.left + r.width / 2, r.top + r.height / 2];
+    }
+    // what is topmost at each point: must be the dialog or its backdrop, both inside the hero box
+    return Object.entries(points).filter(([, [x, y]]) => !hero.contains(document.elementFromPoint(x, y))).map(([k]) => k);
+  });
+  expect(onTop, "page elements showing above the Preview").toEqual([]);
+});

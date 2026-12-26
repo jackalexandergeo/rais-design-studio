@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { text, mono } from "./fonts";
 import "./globals.css";
+import { ReturnRestore } from "@/components/ReturnRestore";
 
 // TODO (with Farhan): final tab title wording and separator, and the search-engine description below
 // (it still reads as "a journal of buildings"; the tab now says "The leader in design").
@@ -16,7 +17,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${text.variable} ${mono.variable}`}>
+    <html lang="en" className={`${text.variable} ${mono.variable}`} suppressHydrationWarning>
+      <head>
+        <ReturnRestore />
+        {/* The page is server-rendered at the top; when the browser restores a scroll position, mark it before first paint (see globals.css). */}
+        <script dangerouslySetInnerHTML={{ __html: `(function(){function f(){if(scrollY>40)document.documentElement.dataset.scrolled=""}f();addEventListener("pagereveal",f,{once:true})})()` }} />
+      </head>
       <body>{children}</body>
     </html>
   );

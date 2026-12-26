@@ -7,9 +7,11 @@ export type Project = {
   description: string;
   year?: number; // orders the home page, newest first
   location?: string;
+  type?: string; // kind of building, e.g. "Residence"
   modelUrl?: string; // site-relative .glb; withBase() at render. None yet → the page shows the image only
   cover?: string; // site-relative image; none → the drawing in lib/renderMap.ts
   spawn?: [number, number, number];
+  replaces?: string; // local-only: under `next dev` this project takes that slug's place on the home page
   credit?: { text: string; url?: string }; // licence attribution, shown quietly in the project page footer
   tours: Tour[]; // tours[0] plays first; [] → the viewer's automatic tour
 };
@@ -32,10 +34,12 @@ export function validateProject(x: unknown): Project {
   if (typeof x.description !== "string") fail("description must be text");
   if (x.year !== undefined && !Number.isInteger(x.year)) fail("year must be a whole number");
   if (x.location !== undefined && typeof x.location !== "string") fail("location must be text");
+  if (x.type !== undefined && typeof x.type !== "string") fail("type must be text");
   if (x.modelUrl !== undefined && !isSitePath(x.modelUrl)) fail("modelUrl must be a site path starting with /");
   if (x.cover !== undefined && !isSitePath(x.cover)) fail("cover must be a site path starting with /");
   if (x.spawn !== undefined && !(Array.isArray(x.spawn) && x.spawn.length === 3 && x.spawn.every(Number.isFinite)))
     fail("spawn must be three numbers");
+  if (x.replaces !== undefined && !(typeof x.replaces === "string" && SLUG.test(x.replaces))) fail("replaces must be a slug");
   if (x.credit !== undefined && !(isRecord(x.credit) && typeof x.credit.text === "string" && x.credit.text.trim() &&
       (x.credit.url === undefined || (typeof x.credit.url === "string" && /^https:\/\//.test(x.credit.url)))))
     fail("credit must be { text, url? } with an https url");

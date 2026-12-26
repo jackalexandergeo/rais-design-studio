@@ -4,5 +4,6 @@
   "description": "A house should not be a monument to its architect.",
   "year": 2026,
   "location": "Cadiz, ES",
-  "tours": []
+  "tours": [],
+  "type": "Residence"
 }

@@ -4,5 +4,6 @@
   "description": "Three cubes, one courtyard, at the edge of the olive country.",
   "year": 2026,
   "location": "Jaén, ES",
-  "tours": []
+  "tours": [],
+  "type": "Residence"
 }
